@@ -23,7 +23,7 @@ jobs:
         run: node scripts/version.mjs check "${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}"
 
   android:
-    name: Android unit tests and debug APK
+    name: Android unit tests and release APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,13 +32,31 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      - name: Load the release signing key
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "RELEASE_STORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
       - name: Unit tests and build APK
-        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
-      - run: cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/clan-cast-debug.apk"
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: ./gradlew :app:testDebugUnitTest :app:assembleRelease --no-daemon
+      - name: Collect the APK and check its signature
+        run: |
+          apk=$(ls app/build/outputs/apk/release/app-release*.apk)
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$apk"
+          fi
+          cp "$apk" "$RUNNER_TEMP/clan-cast.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: clan-cast-apk
-          path: ${{ runner.temp }}/clan-cast-debug.apk
+          path: ${{ runner.temp }}/clan-cast.apk
           if-no-files-found: error
 
   release:
@@ -58,9 +76,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          mv artifacts/clan-cast-debug.apk "clan-cast-$TAG-debug.apk"
+          mv artifacts/clan-cast.apk "clan-cast-$TAG.apk"
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Clan Cast $TAG" --generate-notes \
-            "clan-cast-$TAG-debug.apk#Clan Cast (Android debug APK)"
+            "clan-cast-$TAG.apk#Clan Cast (Android APK)"
       - name: Remove prior releases
         env:
           GH_TOKEN: ${{ github.token }}

@@ -88,10 +88,10 @@ If a permission is denied, the app explains what is missing and offers a way to 
 ## Install
 
 Clan Cast isn't on the Play Store. Each [GitHub release](https://github.com/jwkunz/Clan-Cast/releases/latest)
-includes a debug APK, `clan-cast-vX.Y.Z-debug.apk`. Download it on your phone and tap it to install.
+includes a signed APK, `clan-cast-vX.Y.Z.apk`. Download it on your phone and tap it to install.
 Android asks permission to install from your browser or file manager the first time, which is normal
-for any app installed outside the Play Store. These are unsigned-by-you debug builds, so updating
-from one build source to another may require uninstalling first.
+for any app installed outside the Play Store. Releases up to 1.0.2 were debug builds, so uninstall one of
+those before installing a newer release.
 
 ## Building
 
@@ -110,7 +110,7 @@ installed manually.
 ## CI and releases
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pushes to `master`, tags and pull
-requests. It checks that the version files agree, runs the unit tests, and builds the debug APK
+requests. It checks that the version files agree, runs the unit tests, and builds the release APK
 (uploaded as a workflow artifact). Pushing a `v*` tag also publishes a GitHub release with the APK and deletes all earlier releases (the git tags stay).
 
 The version lives in one file, `VERSION`. The Android `versionName` and `versionCode`
@@ -122,8 +122,8 @@ node scripts/version.mjs check        # verify everything agrees
 git tag v1.0.2 && git push origin v1.0.2
 ```
 
-CI refuses to release if the tag doesn't match `VERSION`. Update `CHANGELOG.md` before tagging. The
-APK is a debug build; a Play Store upload would need a signed release build, which isn't set up.
+CI refuses to release if the tag doesn't match `VERSION`. Update `CHANGELOG.md` before tagging.
+CI signs the release APK with the key in the repository's `RELEASE_*` secrets. A local `assembleRelease` without them produces an unsigned APK.
 
 ## Tech stack
 

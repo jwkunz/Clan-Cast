@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3 - 2026-11-28
+
+- Releases now ship a signed release APK instead of a debug build. Uninstall an older debug build before installing.
+
 ## 1.0.2 - 2026-11-24
 
 - Modernized the build (Gradle 9.5, AGP 9.3, Kotlin 2.2) with a single `VERSION` file.
